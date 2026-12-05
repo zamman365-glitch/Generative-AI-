@@ -1,0 +1,378 @@
+RECURRENT NEURAL NETWORKS (RNN), LSTM AND GRU
+Study Notes for RAG Project
+Source: "Recurrent Neural Networks and Long Short-Term Memory Networks: Tutorial and Survey"
+Authors: Benyamin Ghojogh and Ali Ghodsi
+arXiv:2304.11461v1, 22 April 2023
+
+============================================================
+1. OVERVIEW
+============================================================
+
+This document explains Recurrent Neural Networks (RNN), Long Short-Term Memory networks (LSTM), Gated Recurrent Units (GRU), and bidirectional sequence models.
+
+A sequence is an ordered set of data elements. Examples include:
+- Words in a sentence.
+- Phonemes in speech.
+- Measurements collected over time.
+
+Ordinary feed-forward neural networks do not naturally maintain a recurrent state across sequence positions. RNNs address this by carrying information from earlier time steps to later time steps.
+
+Sequence models need to learn both:
+- Short-term dependencies: relationships between nearby sequence elements.
+- Long-term dependencies: relationships between elements that are far apart.
+
+Example of a long-term dependency from the paper: "France" and "French" may be separated by several words or sentences but remain contextually related.
+
+============================================================
+2. RECURRENT NEURAL NETWORK (RNN)
+============================================================
+
+Definition:
+A Recurrent Neural Network is a neural network designed to process sequential data. It maintains a hidden state that carries information from previous time steps. The same parameters are shared across time steps.
+
+At time t:
+- x_t = input at the current time step.
+- h_t = hidden state at the current time step.
+- y_t = output at the current time step.
+- W = recurrent hidden-state weight matrix.
+- U = input-to-hidden weight matrix.
+- V = hidden-to-output weight matrix.
+- b_i and b_y = bias terms.
+
+Basic equations:
+
+i_t = W h_(t-1) + U x_t + b_i
+h_t = tanh(i_t)
+y_t = V h_t + b_y
+
+The hidden state is a summary of information from earlier inputs and states. The tanh activation maps values into the range (-1, 1).
+
+Parameter sharing:
+The same weight matrices are reused at every time step. This allows an RNN to process sequences of different lengths without defining a separate set of parameters for each position.
+
+RNN applications include sequence classification, sequence regression, and other tasks where the input has an ordered structure.
+
+============================================================
+3. BACKPROPAGATION THROUGH TIME (BPTT)
+============================================================
+
+BPTT is a training method for RNNs. It applies the chain rule through the sequence of time steps, in addition to the usual neural-network backpropagation.
+
+The total loss can be represented as the sum of losses over time:
+
+L = L_1 + L_2 + ... + L_T
+
+Training outline:
+1. Process the input sequence one time step at a time.
+2. Calculate hidden states and outputs.
+3. Calculate the loss at the relevant time steps.
+4. Propagate gradients backward through the unrolled time steps.
+5. Update the shared parameters using gradient descent.
+
+The paper notes that considering every time step from the beginning can be impractical for long sequences. A limited number of previous time steps may be considered.
+
+============================================================
+4. VANISHING AND EXPLODING GRADIENTS
+============================================================
+
+During BPTT, gradients pass through many repeated transformations.
+
+Vanishing gradient:
+When repeated gradient multiplications make the gradient extremely small, earlier time steps receive very little learning signal. The network then struggles to learn long-term dependencies and may forget information from far back in the sequence.
+
+Exploding gradient:
+When repeated multiplications make gradients extremely large, training can become unstable. The influence of distant information may become excessively large.
+
+The paper explains that vanishing gradients are more common than exploding gradients in recurrent networks.
+
+Methods discussed in the paper for addressing these problems:
+
+A. Close-to-identity weight matrix
+- The recurrent weight matrix W is designed to be close to the identity matrix.
+- This can help preserve information across time steps.
+- The paper also discusses orthogonal matrices and adding a direct copy of the previous state.
+
+B. Long delays
+- Add connections from earlier states beyond the immediately previous state.
+- For example, a state can receive information from h_(t-1) and h_(t-3).
+- These skip connections allow gradient information to travel to earlier states without passing through every intermediate state.
+
+C. Leaky units
+- Mix the previous state with a newly computed state.
+- A time-scale parameter controls how much past information is retained.
+- Different state dimensions can use different time-scale values.
+
+D. Echo state networks
+- Use a recurrent reservoir whose internal connection weights are fixed.
+- Learnable weights are used in the output layer.
+- The paper explains that not learning recurrent reservoir weights avoids the usual recurrent-weight gradient-vanishing problem described for standard RNN training.
+
+============================================================
+5. LONG SHORT-TERM MEMORY (LSTM)
+============================================================
+
+Definition:
+Long Short-Term Memory (LSTM) is a recurrent neural network architecture designed to learn both short-term and long-term dependencies. It uses gates and a memory cell to control what information is retained, added, or exposed.
+
+An LSTM cell has:
+- Input gate.
+- Forget gate.
+- Output gate.
+- New memory cell (also called block input).
+- Final memory cell.
+- Hidden state (also called block output).
+
+The gates use the sigmoid activation function, whose output is between 0 and 1. This allows the network to control information flow.
+
+A. Input gate
+Purpose:
+Controls how much new input information should be added to memory.
+
+Simplified equation:
+i_t = sigmoid(W_i h_(t-1) + U_i x_t + b_i)
+
+B. Forget gate
+Purpose:
+Controls how much of the previous memory should be retained or forgotten.
+
+Simplified equation:
+f_t = sigmoid(W_f h_(t-1) + U_f x_t + b_f)
+
+C. Output gate
+Purpose:
+Controls how much of the memory is exposed as the hidden state.
+
+Simplified equation:
+o_t = sigmoid(W_o h_(t-1) + U_o x_t + b_o)
+
+D. New memory cell
+Purpose:
+Creates a candidate representation of new information.
+
+Equation:
+c_candidate_t = tanh(W_c h_(t-1) + U_c x_t + b_c)
+
+E. Final memory calculation
+Purpose:
+Combines retained previous memory with selected new information.
+
+c_t = f_t * c_(t-1) + i_t * c_candidate_t
+
+Here, * represents element-wise multiplication.
+
+Interpretation:
+- f_t controls the amount of old memory kept.
+- i_t controls the amount of candidate information added.
+- The equation balances old information and new information.
+
+F. Hidden state
+Purpose:
+Produces the current hidden representation using the output gate and final memory.
+
+h_t = o_t * tanh(c_t)
+
+The output can then be calculated as:
+y_t = V h_t + b_y
+
+LSTM memory intuition:
+Think of the memory cell as a notebook:
+- The forget gate decides what old information to erase.
+- The input gate decides what new information to write.
+- The output gate decides what information to reveal.
+
+============================================================
+6. LSTM HISTORY AND VARIANTS
+============================================================
+
+Original LSTM:
+- Proposed by Sepp Hochreiter and Jürgen Schmidhuber in 1995-1997.
+- Had input and output gates.
+- Did not have a forget gate.
+- Did not contain peephole connections.
+
+Forget gate and peephole connections:
+- Gers and colleagues introduced the forget gate in 2000.
+- Peephole connections allow gates to receive information from the memory cell.
+
+Vanilla LSTM:
+- The paper describes the commonly used vanilla LSTM as an adaptation combining structures from earlier LSTM developments.
+- It uses BPTT for training.
+
+Other variants:
+The paper mentions several modifications, including projected LSTM, learnable activation-function slopes, and dynamic cortex memory. These variants aim to modify or improve the LSTM architecture.
+
+============================================================
+7. GATED RECURRENT UNIT (GRU)
+============================================================
+
+Definition:
+A Gated Recurrent Unit (GRU) is a recurrent neural network architecture proposed by Cho and colleagues in 2014. It simplifies the LSTM design while retaining gating mechanisms for sequence learning.
+
+The paper describes GRU as having:
+- Reset gate.
+- Update gate.
+- New memory cell.
+- Final memory / hidden state.
+
+Compared with the LSTM structure described in the paper, GRU uses fewer gates and combines the memory and hidden-state roles.
+
+A. Reset gate
+Purpose:
+Controls how much previous information is used when creating the candidate new memory.
+
+r_t = sigmoid(W_r h_(t-1) + U_r x_t + b_r)
+
+B. Update gate
+Purpose:
+Controls the balance between retaining the previous hidden state and using new candidate information.
+
+z_t = sigmoid(W_z h_(t-1) + U_z x_t + b_z)
+
+C. New memory candidate
+Purpose:
+Creates candidate new information using the current input and reset-controlled previous hidden state.
+
+h_candidate_t = tanh(W_c (r_t * h_(t-1)) + U_c x_t + b_c)
+
+D. Final memory / hidden state
+Purpose:
+Combines the previous hidden state and the candidate new state.
+
+h_t = (1 - z_t) * h_(t-1) + z_t * h_candidate_t
+
+Interpretation:
+- Reset gate controls how much previous information contributes to the candidate.
+- Update gate controls the balance between old state and new candidate.
+- The final hidden state carries information to the next time step.
+
+============================================================
+8. MINIMAL GATED UNIT
+============================================================
+
+The paper also describes the Minimal Gated Unit (MGU), proposed in 2017.
+
+- It simplifies the GRU by merging the reset and update gates into a forget gate.
+- The merged gate controls both the use of previous information and the incorporation of new information.
+
+The paper gives the following form:
+
+f_t = sigmoid(W_f h_(t-1) + U_f x_t + b_f)
+
+h_candidate_t = tanh(W_c (f_t * h_(t-1)) + U_c x_t + b_c)
+
+h_t = (1 - f_t) * h_(t-1) + f_t * h_candidate_t
+
+============================================================
+9. LSTM VS GRU
+============================================================
+
+LSTM:
+- Uses input, forget, and output gates in the common formulation described in the paper.
+- Maintains a separate memory cell and hidden state.
+- Provides separate controls for adding information, forgetting information, and exposing information.
+
+GRU:
+- Uses reset and update gates.
+- Uses a combined hidden-state/memory representation.
+- Has a simpler structure than LSTM.
+- The paper describes GRU as less flexible than LSTM but often sufficient for sequence learning.
+
+Key conceptual difference:
+LSTM maintains a separate cell state and hidden state. GRU combines memory and hidden-state functionality into one state.
+
+============================================================
+10. BIDIRECTIONAL RNN AND BIDIRECTIONAL LSTM
+============================================================
+
+A standard RNN processes a sequence in one direction, usually from left to right. A bidirectional network processes the sequence in two directions:
+- Forward: left to right.
+- Backward: right to left.
+
+The outputs from both directions are combined for the output layer.
+
+Why bidirectional processing?
+Some useful context comes after the current element, not only before it. Processing in both directions allows the model to use information from both sides of a sequence.
+
+Bidirectional RNN:
+- Uses two RNNs with opposite processing directions.
+- Combines their outputs.
+- The paper shows the architecture in Figure 7 on page 12.
+
+Bidirectional LSTM:
+- Uses two LSTM networks processing the sequence in opposite directions.
+- Combines their representations.
+- The paper shows the architecture in Figure 8 on page 12.
+
+Important limitation:
+Bidirectional processing needs access to the sequence in both directions. It is suitable when the full sequence or a complete segment is available, but not directly suitable for a strictly real-time stream where future elements are unavailable.
+
+============================================================
+11. ELMo
+============================================================
+
+ELMo stands for Embeddings from Language Model.
+
+The paper describes ELMo as a context-aware language model that uses bidirectional LSTM networks.
+
+Main points:
+- It contains multiple layers of bidirectional LSTM.
+- The output of one bidirectional LSTM layer is passed to the next layer.
+- Forward and backward hidden states are concatenated.
+- A weighted combination of layer representations forms the contextual embedding.
+
+ELMo produces representations that depend on the context in which a word appears.
+
+The ELMo architecture is illustrated in Figure 9 of the paper (page 13).
+
+============================================================
+12. QUICK REVISION
+============================================================
+
+RNN:
+A recurrent network that carries a hidden state across sequence time steps.
+
+BPTT:
+Training method that propagates gradients backward through time.
+
+Vanishing gradient:
+Gradients become very small, making long-term learning difficult.
+
+Exploding gradient:
+Gradients become excessively large and can make training unstable.
+
+LSTM:
+A gated recurrent network with a memory cell for controlling long- and short-term information.
+
+Input gate:
+Controls new information added to memory.
+
+Forget gate:
+Controls old information retained in memory.
+
+Output gate:
+Controls information exposed as the hidden state.
+
+GRU:
+A simpler gated recurrent architecture using reset and update gates.
+
+Reset gate:
+Controls how much previous information is used to form candidate memory.
+
+Update gate:
+Controls the balance between previous state and candidate new state.
+
+Bidirectional RNN/LSTM:
+Processes a sequence in forward and backward directions.
+
+ELMo:
+A contextual language-model representation based on stacked bidirectional LSTMs.
+
+============================================================
+13. SOURCE SCOPE
+============================================================
+
+These notes summarize the concepts covered in the supplied 15-page paper. They preserve the paper's focus on RNN, BPTT, gradient problems, LSTM, GRU, bidirectional sequence models, and ELMo.
+
+The equations above are written in simplified plain-text notation for readability and retrieval. In equations, "*" means element-wise multiplication where used in the LSTM and GRU memory calculations.
+
+For a RAG knowledge base, this file can be loaded, split into chunks, embedded, and stored in a vector database. Keep the section headings in the text because they provide useful context for retrieval.
