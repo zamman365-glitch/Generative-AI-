@@ -1,4 +1,3 @@
-
 from dotenv import load_dotenv
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_google_genai import ChatGoogleGenerativeAI
@@ -106,3 +105,4 @@ final_prompt=prompt.invoke(
 response=model.invoke(final_prompt)
 
 print(response.content)
+
