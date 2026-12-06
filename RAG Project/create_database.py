@@ -7,7 +7,7 @@
 from dotenv import load_dotenv
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_google_genai import GoogleGenerativeAIEmbeddings
+from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_chroma import Chroma
 
 load_dotenv()
@@ -24,16 +24,15 @@ splitter = RecursiveCharacterTextSplitter(
 
 chunks = splitter.split_documents(docs)
 
-# 3. Create Google embeddings
-embedding_model = GoogleGenerativeAIEmbeddings(
-    model="gemini-embedding-001"
-)
+from langchain_huggingface import HuggingFaceEmbeddings
 
+embeddings_model = HuggingFaceEmbeddings(
+    model_name="sentence-transformers/all-MiniLM-L6-v2"
+)
 # 4. Store embeddings in Chroma
 vectorstore = Chroma.from_documents(
     documents=chunks,
-    embedding=embedding_model,
+    embedding=embeddings_model,
     persist_directory="chroma_db"
 )
-
 print("Successfully stored documents in Chroma!")
